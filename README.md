@@ -67,3 +67,6 @@ $$\text{Skor Akhir} = \left(0{,}65 \times \cos\theta\right) + \left(0{,}35 \time
    ```bash
    git clone [https://github.com/gibral0038/Proyek_ALin_250038.git](https://github.com/gibral0038/Proyek_ALin_250038.git)
    cd Proyek_ALin_250038
+
+### Cara Langsung
+Klik file dengan format .exe secara langsung
