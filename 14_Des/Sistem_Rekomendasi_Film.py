@@ -25,7 +25,7 @@ data_film = {
 }
 
 # =====================================================================
-# FUNGSI ALJABAR LINEAR MURNI (TANPA NUMPY)
+# FUNGSI ALJABAR LINEAR
 # =====================================================================
 
 def dot_product(v1, v2):
