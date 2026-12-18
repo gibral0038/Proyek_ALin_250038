@@ -1,0 +1,22 @@
+# Data film; satu baris per film.
+# Format: judul;Action;Comedy;Drama;Horror;Romance;Sci-Fi;Thriller
+John Wick;5;1;1;0;0;0;4
+Die Hard;5;2;1;0;0;0;3
+La La Land;0;3;4;0;5;0;0
+The Notebook;0;1;5;0;5;0;0
+The Conjuring;0;0;1;5;0;0;4
+A Quiet Place;2;0;2;4;0;3;5
+Interstellar;2;0;5;0;1;5;3
+Inception;4;0;3;0;0;5;5
+The Hangover;1;5;0;0;1;0;0
+Superbad;0;5;1;0;1;0;0
+Avengers: Endgame;5;2;2;0;0;4;2
+Matrix;5;0;2;0;0;5;4
+Titanic;1;0;5;0;5;0;2
+Get Out;1;1;2;4;0;2;5
+Crazy Rich Asians;0;4;3;0;5;0;0
+Mad Max: Fury Road;5;0;1;0;0;3;4
+Blade Runner 2049;3;0;4;0;1;5;4
+The Dark Knight;5;1;4;0;0;1;5
+Se7en;2;0;4;2;0;0;5
+500 Days of Summer;0;3;4;0;4;0;0

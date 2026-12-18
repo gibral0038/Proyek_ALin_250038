@@ -1,4 +1,5 @@
 #include <iostream>
+#include <fstream>
 #include <vector>
 #include <string>
 #include <cmath>
@@ -6,6 +7,7 @@
 #include <iomanip>
 #include <limits>
 #include <cctype>
+#include <sstream>
 
 using namespace std;
 
@@ -24,6 +26,132 @@ struct HasilRekomendasi {
 const vector<string> NAMA_GENRE = {
     "Action", "Comedy", "Drama", "Horror", "Romance", "Sci-Fi", "Thriller"
 };
+
+string keHurufKecil(string teks);
+
+// Cari dataset di folder kerja, folder executable, lalu folder induknya.
+string cariPathDataFilm(const string& pathProgram) {
+    vector<string> kandidat = {
+        "DaftarFilm.txt",
+        "..\\DaftarFilm.txt",
+        "../DaftarFilm.txt"
+    };
+
+    size_t posisiPemisah = pathProgram.find_last_of("/\\");
+    if (posisiPemisah != string::npos) {
+        string direktoriProgram = pathProgram.substr(0, posisiPemisah);
+        char pemisah = pathProgram[posisiPemisah];
+        kandidat.push_back(direktoriProgram + pemisah + "DaftarFilm.txt");
+        kandidat.push_back(direktoriProgram + pemisah + ".." + pemisah + "DaftarFilm.txt");
+    }
+
+    for (const string& path : kandidat) {
+        ifstream file(path.c_str());
+        if (file.good()) {
+            return path;
+        }
+    }
+    return "";
+}
+
+vector<string> pisahkanBaris(const string& baris, char pemisah) {
+    vector<string> bagian;
+    string bagianSaatIni;
+    istringstream input(baris);
+    while (getline(input, bagianSaatIni, pemisah)) {
+        bagian.push_back(bagianSaatIni);
+    }
+    if (!baris.empty() && baris[baris.size() - 1] == pemisah) {
+        bagian.push_back("");
+    }
+    return bagian;
+}
+
+bool bacaRating(const string& teks, double& rating) {
+    istringstream input(teks);
+    char karakterEkstra;
+    return (input >> rating) && !(input >> karakterEkstra) &&
+           rating >= 0.0 && rating <= 5.0;
+}
+
+bool muatDataFilm(const string& path, vector<Film>& daftarFilm, string& pesanError) {
+    ifstream file(path.c_str());
+    if (!file) {
+        pesanError = "Tidak dapat membuka file data: " + path;
+        return false;
+    }
+
+    vector<Film> dataTerbaca;
+    string baris;
+    int nomorBaris = 0;
+    while (getline(file, baris)) {
+        ++nomorBaris;
+        if (baris.empty() || baris[0] == '#') {
+            continue;
+        }
+
+        vector<string> bagian = pisahkanBaris(baris, ';');
+        if (bagian.size() != NAMA_GENRE.size() + 1 || bagian[0].empty()) {
+            pesanError = "Format data tidak valid pada baris " + to_string(nomorBaris) +
+                         ". Gunakan format judul;rating1;...;rating7.";
+            return false;
+        }
+
+        Film film;
+        film.judul = bagian[0];
+        for (size_t i = 0; i < dataTerbaca.size(); ++i) {
+            if (keHurufKecil(dataTerbaca[i].judul) == keHurufKecil(film.judul)) {
+                pesanError = "Judul film duplikat pada baris " + to_string(nomorBaris) +
+                             ": " + film.judul;
+                return false;
+            }
+        }
+
+        for (size_t i = 1; i < bagian.size(); ++i) {
+            double rating;
+            if (!bacaRating(bagian[i], rating)) {
+                pesanError = "Rating pada baris " + to_string(nomorBaris) +
+                             " harus berupa angka antara 0 sampai 5.";
+                return false;
+            }
+            film.genre.push_back(rating);
+        }
+        dataTerbaca.push_back(film);
+    }
+
+    if (file.bad()) {
+        pesanError = "Terjadi kesalahan saat membaca file data: " + path;
+        return false;
+    }
+
+    daftarFilm.swap(dataTerbaca);
+    return true;
+}
+
+bool simpanDataFilm(const string& path, const vector<Film>& daftarFilm) {
+    ofstream file(path.c_str(), ios::out | ios::trunc);
+    if (!file) {
+        cerr << "[Error] Tidak dapat menyimpan data ke " << path << ".\n";
+        return false;
+    }
+
+    // Simpan skema di header agar file mudah diperiksa dan diedit manual.
+    file << "# Data film; satu baris per film.\n";
+    file << "# Format: judul;Action;Comedy;Drama;Horror;Romance;Sci-Fi;Thriller\n";
+    file << setprecision(10);
+    for (const Film& film : daftarFilm) {
+        file << film.judul;
+        for (double rating : film.genre) {
+            file << ';' << rating;
+        }
+        file << '\n';
+    }
+    if (!file) {
+        cerr << "[Error] Gagal menulis seluruh data ke " << path << ".\n";
+        return false;
+    }
+    return true;
+}
 
 // =====================================================================
 // FUNGSI VALIDASI INPUT & HELPER
@@ -156,31 +284,6 @@ HasilRekomendasi hitungSkorHibrid(const Film& target, const Film& kandidat, doub
 // FUNGSI FITUR MENU UTAMA
 // =====================================================================
 
-vector<Film> inisialisasiDataAwal() {
-    return {
-        {"John Wick",          {5, 1, 1, 0, 0, 0, 4}},
-        {"Die Hard",           {5, 2, 1, 0, 0, 0, 3}},
-        {"La La Land",         {0, 3, 4, 0, 5, 0, 0}},
-        {"The Notebook",       {0, 1, 5, 0, 5, 0, 0}},
-        {"The Conjuring",      {0, 0, 1, 5, 0, 0, 4}},
-        {"A Quiet Place",      {2, 0, 2, 4, 0, 3, 5}},
-        {"Interstellar",       {2, 0, 5, 0, 1, 5, 3}},
-        {"Inception",          {4, 0, 3, 0, 0, 5, 5}},
-        {"The Hangover",       {1, 5, 0, 0, 1, 0, 0}},
-        {"Superbad",           {0, 5, 1, 0, 1, 0, 0}},
-        {"Avengers: Endgame",  {5, 2, 2, 0, 0, 4, 2}},
-        {"Matrix",             {5, 0, 2, 0, 0, 5, 4}},
-        {"Titanic",            {1, 0, 5, 0, 5, 0, 2}},
-        {"Get Out",            {1, 1, 2, 4, 0, 2, 5}},
-        {"Crazy Rich Asians",  {0, 4, 3, 0, 5, 0, 0}},
-        {"Mad Max: Fury Road", {5, 0, 1, 0, 0, 3, 4}},
-        {"Blade Runner 2049",  {3, 0, 4, 0, 1, 5, 4}},
-        {"The Dark Knight",    {5, 1, 4, 0, 0, 1, 5}},
-        {"Se7en",              {2, 0, 4, 2, 0, 0, 5}},
-        {"500 Days of Summer", {0, 3, 4, 0, 4, 0, 0}}
-    };
-}
-
 void tampilkanDaftarFilm(const vector<Film>& daftarFilm) {
     cout << "\n=========================================================================================\n";
     cout << "                                   DAFTAR FILM (" << daftarFilm.size() << " FILM)\n";
@@ -283,7 +386,7 @@ void pencarianRekomendasi(const vector<Film>& daftarFilm) {
     }
 }
 
-void tambahFilm(vector<Film>& daftarFilm) {
+void tambahFilm(vector<Film>& daftarFilm, const string& pathData) {
     cout << "\n--- TAMBAH FILM BARU ---\n";
     cout << "Masukkan judul film: ";
     string judulBaru;
@@ -305,11 +408,20 @@ void tambahFilm(vector<Film>& daftarFilm) {
         ratingGenre[i] = bacaRatingGenre(NAMA_GENRE[i]);
     }
 
-    daftarFilm.push_back({judulBaru, ratingGenre});
-    cout << "[Sukses] Film '" << judulBaru << "' berhasil ditambahkan ke dalam vector!\n";
+    if (judulBaru.find(';') != string::npos) {
+        cout << "[Error] Judul film tidak boleh mengandung titik koma (;).\n";
+        return;
+    }
+
+    vector<Film> dataBaru = daftarFilm;
+    dataBaru.push_back({judulBaru, ratingGenre});
+    if (simpanDataFilm(pathData, dataBaru)) {
+        daftarFilm.swap(dataBaru);
+        cout << "[Sukses] Film '" << judulBaru << "' berhasil ditambahkan.\n";
+    }
 }
 
-void menghapusFilm(vector<Film>& daftarFilm) {
+void menghapusFilm(vector<Film>& daftarFilm, const string& pathData) {
     if (daftarFilm.empty()) {
         cout << "\n[Info] Daftar film kosong, tidak ada yang bisa dihapus.\n";
         return;
@@ -317,19 +429,17 @@ void menghapusFilm(vector<Film>& daftarFilm) {
 
     tampilkanDaftarJudulFilm(daftarFilm);
     cout << "\n--- HAPUS FILM ---\n";
-    cout << "Masukkan judul film yang ingin dihapus: ";
-    string judulHapus;
-    getline(cin, judulHapus);
-
-    int idx = cariIndeksFilm(daftarFilm, judulHapus);
-    if (idx == -1) {
-        cout << "[Error] Film '" << judulHapus << "' tidak ditemukan.\n";
-        return;
-    }
+    int nomorUrut = bacaAngkaRentang("Masukkan nomor urutan film yang ingin dihapus", 1,
+                                     static_cast<int>(daftarFilm.size()));
+    int idx = nomorUrut - 1;
 
     string namaTerhapus = daftarFilm[idx].judul;
-    daftarFilm.erase(daftarFilm.begin() + idx);
-    cout << "[Sukses] Film '" << namaTerhapus << "' telah dihapus dari daftar.\n";
+    vector<Film> dataBaru = daftarFilm;
+    dataBaru.erase(dataBaru.begin() + idx);
+    if (simpanDataFilm(pathData, dataBaru)) {
+        daftarFilm.swap(dataBaru);
+        cout << "[Sukses] Film '" << namaTerhapus << "' telah dihapus dari daftar.\n";
+    }
 }
 
 void tampilkanMenu() {
@@ -348,8 +458,22 @@ void tampilkanMenu() {
 // FUNGSI UTAMA (MAIN LOOP)
 // =====================================================================
 
-int main() {
-    vector<Film> daftarFilm = inisialisasiDataAwal();
+int main(int argc, char* argv[]) {
+    (void)argc;
+    string pathData = cariPathDataFilm(argv[0]);
+    if (pathData.empty()) {
+        cerr << "[Error] DaftarFilm.txt tidak ditemukan. Letakkan file di folder proyek "
+             << "atau satu tingkat di atas folder program.\n";
+        return 1;
+    }
+
+    vector<Film> daftarFilm;
+    string pesanError;
+    if (!muatDataFilm(pathData, daftarFilm, pesanError)) {
+        cerr << "[Error] " << pesanError << '\n';
+        return 1;
+    }
+
     bool berjalan = true;
 
     while (berjalan) {
@@ -364,10 +488,10 @@ int main() {
                 pencarianRekomendasi(daftarFilm);
                 break;
             case 3:
-                tambahFilm(daftarFilm);
+                tambahFilm(daftarFilm, pathData);
                 break;
             case 4:
-                menghapusFilm(daftarFilm);
+                menghapusFilm(daftarFilm, pathData);
                 break;
             case 5:
                 cout << "\nTerima kasih telah menggunakan Sistem Rekomendasi Film. Sampai jumpa!\n";
